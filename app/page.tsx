@@ -36,6 +36,7 @@ import {
   Target,
   MessageCircle,
   ArrowUp,
+  Loader2,
 } from "lucide-react";
 
 // ============================================================================
@@ -849,7 +850,7 @@ export default function HomePage() {
   );
   const [cvModalOpen, setCvModalOpen] = useState(false);
 
-  // Copy & Contact form states
+  // Copy & Direct Email Contact Form states
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [contactForm, setContactForm] = useState({
     name: "",
@@ -858,6 +859,8 @@ export default function HomePage() {
     message: "",
   });
   const [formSubmitted, setFormSubmitted] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Initialize theme on client mount
   useEffect(() => {
@@ -936,20 +939,41 @@ export default function HomePage() {
     setSubjectModalTab(initialTab);
   };
 
-  const handleContactSubmit = (e: React.FormEvent) => {
+  const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!contactForm.name.trim() || !contactForm.message.trim()) return;
 
-    const subject = encodeURIComponent(
-      `Portfolio Inquiry (${contactForm.role}) from ${contactForm.name}`
-    );
-    const body = encodeURIComponent(
-      `Name: ${contactForm.name}\nRole: ${contactForm.role}\nEmail: ${
-        contactForm.email || "Not provided"
-      }\n\nMessage:\n${contactForm.message}`
-    );
-    window.location.href = `mailto:${PROFILE.email}?subject=${subject}&body=${body}`;
-    setFormSubmitted(true);
+    setIsSending(true);
+    setFormError(null);
+
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(contactForm),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setFormError(data.error || "Message pathano jayni. Abar try korun.");
+        return;
+      }
+
+      setFormSubmitted(true);
+      setContactForm({
+        name: "",
+        role: "Guardian / Parent",
+        email: "",
+        message: "",
+      });
+    } catch {
+      setFormError(
+        "Network error hoyeche. Internet connection check kore abar try korun."
+      );
+    } finally {
+      setIsSending(false);
+    }
   };
 
   const whatsappLink = `https://wa.me/${PROFILE.whatsappNumber}?text=${encodeURIComponent(
@@ -2005,7 +2029,7 @@ export default function HomePage() {
         </Reveal>
 
         {/* ====================================================================
-            SECTION 06 — SCHOOL, GUARDIAN CONTACT & WHATSAPP
+            SECTION 06 — SCHOOL, GUARDIAN CONTACT & DIRECT EMAIL SMTP
         ==================================================================== */}
         <Reveal id="contact">
           <div className="mb-6 flex items-center gap-3">
@@ -2160,7 +2184,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Inquiry Form (Opens Pre-Filled Email Draft) */}
+            {/* Direct Gmail SMTP Inquiry Form (/api/contact) */}
             <div className="rounded-2xl border border-[#D4A253]/55 bg-[#FFFDF8] p-6 shadow-sm lg:col-span-7 dark:bg-[#151F30]">
               {formSubmitted ? (
                 <div className="flex h-full flex-col items-center justify-center py-8 text-center">
@@ -2168,31 +2192,23 @@ export default function HomePage() {
                     <Check className="h-7 w-7" />
                   </div>
                   <h3 className="font-editorial mt-4 text-xl font-bold text-[#1B365D] dark:text-[#FAF6EE]">
-                    Email Draft Ready
+                    Message Sent Successfully!
                   </h3>
                   <p className="mt-2 max-w-md text-sm text-[#1B365D]/80 dark:text-[#F4EFE6]/80">
-                    Your email app has been opened with your message addressed
-                    to{" "}
-                    <a
-                      href={`mailto:${PROFILE.email}`}
-                      className="font-semibold text-[#C46D45] underline"
-                    >
+                    Thank you for reaching out. Your inquiry has been delivered
+                    directly to{" "}
+                    <span className="font-semibold text-[#C46D45] dark:text-[#E5B869]">
                       {PROFILE.email}
-                    </a>
-                    . You can also send a quick message via WhatsApp.
+                    </span>
+                    .
                   </p>
                   <button
                     type="button"
                     onClick={() => {
                       setFormSubmitted(false);
-                      setContactForm({
-                        name: "",
-                        role: "Guardian / Parent",
-                        email: "",
-                        message: "",
-                      });
+                      setFormError(null);
                     }}
-                    className="mt-5 rounded-full bg-[#1B365D] px-5 py-2 text-xs font-semibold text-[#FAF6EE] dark:bg-[#D4A253] dark:text-[#0F1724]"
+                    className="mt-5 rounded-full bg-[#1B365D] px-5 py-2 text-xs font-semibold text-[#FAF6EE] transition hover:bg-[#23423A] dark:bg-[#D4A253] dark:text-[#0F1724]"
                   >
                     Write Another Message
                   </button>
@@ -2207,6 +2223,7 @@ export default function HomePage() {
                       <input
                         type="text"
                         required
+                        disabled={isSending}
                         value={contactForm.name}
                         onChange={(e) =>
                           setContactForm({
@@ -2215,7 +2232,7 @@ export default function HomePage() {
                           })
                         }
                         placeholder="e.g., Principal / Guardian Name"
-                        className="mt-1.5 w-full rounded-xl border border-[#D4A253]/50 bg-[#FAF6EE] px-3.5 py-2.5 text-sm text-[#1B365D] focus:border-[#C46D45] focus:outline-none dark:bg-[#1B283D] dark:text-[#FAF6EE]"
+                        className="mt-1.5 w-full rounded-xl border border-[#D4A253]/50 bg-[#FAF6EE] px-3.5 py-2.5 text-sm text-[#1B365D] focus:border-[#C46D45] focus:outline-none disabled:opacity-60 dark:bg-[#1B283D] dark:text-[#FAF6EE]"
                       />
                     </div>
                     <div>
@@ -2223,6 +2240,7 @@ export default function HomePage() {
                         Inquiry Type
                       </label>
                       <select
+                        disabled={isSending}
                         value={contactForm.role}
                         onChange={(e) =>
                           setContactForm({
@@ -2230,7 +2248,7 @@ export default function HomePage() {
                             role: e.target.value,
                           })
                         }
-                        className="mt-1.5 w-full rounded-xl border border-[#D4A253]/50 bg-[#FAF6EE] px-3.5 py-2.5 text-sm text-[#1B365D] focus:border-[#C46D45] focus:outline-none dark:bg-[#1B283D] dark:text-[#FAF6EE]"
+                        className="mt-1.5 w-full rounded-xl border border-[#D4A253]/50 bg-[#FAF6EE] px-3.5 py-2.5 text-sm text-[#1B365D] focus:border-[#C46D45] focus:outline-none disabled:opacity-60 dark:bg-[#1B283D] dark:text-[#FAF6EE]"
                       >
                         <option>Guardian / Parent</option>
                         <option>School / Institution</option>
@@ -2246,6 +2264,7 @@ export default function HomePage() {
                     </label>
                     <input
                       type="email"
+                      disabled={isSending}
                       value={contactForm.email}
                       onChange={(e) =>
                         setContactForm({
@@ -2254,7 +2273,7 @@ export default function HomePage() {
                         })
                       }
                       placeholder="your.email@example.com"
-                      className="mt-1.5 w-full rounded-xl border border-[#D4A253]/50 bg-[#FAF6EE] px-3.5 py-2.5 text-sm text-[#1B365D] focus:border-[#C46D45] focus:outline-none dark:bg-[#1B283D] dark:text-[#FAF6EE]"
+                      className="mt-1.5 w-full rounded-xl border border-[#D4A253]/50 bg-[#FAF6EE] px-3.5 py-2.5 text-sm text-[#1B365D] focus:border-[#C46D45] focus:outline-none disabled:opacity-60 dark:bg-[#1B283D] dark:text-[#FAF6EE]"
                     />
                   </div>
 
@@ -2265,6 +2284,7 @@ export default function HomePage() {
                     <textarea
                       required
                       rows={4}
+                      disabled={isSending}
                       value={contactForm.message}
                       onChange={(e) =>
                         setContactForm({
@@ -2273,16 +2293,35 @@ export default function HomePage() {
                         })
                       }
                       placeholder="Write your message regarding academic matters, teaching collaboration, or student support..."
-                      className="mt-1.5 w-full rounded-xl border border-[#D4A253]/50 bg-[#FAF6EE] px-3.5 py-2.5 text-sm text-[#1B365D] focus:border-[#C46D45] focus:outline-none dark:bg-[#1B283D] dark:text-[#FAF6EE]"
+                      className="mt-1.5 w-full rounded-xl border border-[#D4A253]/50 bg-[#FAF6EE] px-3.5 py-2.5 text-sm text-[#1B365D] focus:border-[#C46D45] focus:outline-none disabled:opacity-60 dark:bg-[#1B283D] dark:text-[#FAF6EE]"
                     />
                   </div>
 
+                  {formError && (
+                    <p
+                      role="alert"
+                      className="rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-500/40 dark:bg-red-950/40 dark:text-red-300"
+                    >
+                      {formError}
+                    </p>
+                  )}
+
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 rounded-full bg-[#1B365D] px-6 py-2.5 text-sm font-semibold text-[#FAF6EE] shadow-sm transition hover:bg-[#23423A] dark:bg-[#D4A253] dark:text-[#0F1724]"
+                    disabled={isSending}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#1B365D] px-6 py-2.5 text-sm font-semibold text-[#FAF6EE] shadow-sm transition hover:bg-[#23423A] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#D4A253] dark:text-[#0F1724] dark:hover:bg-[#E7BD72]"
                   >
-                    <Send className="h-4 w-4" />
-                    Send via Email
+                    {isSending ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Sending...
+                      </>
+                    ) : (
+                      <>
+                        <Send className="h-4 w-4" />
+                        Send Inquiry
+                      </>
+                    )}
                   </button>
                 </form>
               )}
